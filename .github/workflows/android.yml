@@ -22,7 +22,18 @@ jobs:
           java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "SDK Manager not found"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -38,7 +49,6 @@ jobs:
       - name: Generate Launcher Icon
         run: |
           pip install pillow
-
           python - <<'PY'
           from PIL import Image, ImageOps
           import os
@@ -56,14 +66,14 @@ jobs:
           for folder, size in sizes.items():
               path = f"DualPin/app/src/main/res/{folder}"
               os.makedirs(path, exist_ok=True)
-
               img = ImageOps.fit(
-                  source, (size, size),
+                  source,
+                  (size, size),
                   method=Image.Resampling.LANCZOS
               )
               img.save(f"{path}/ic_launcher.png")
 
-          print("Launcher icons generated!")
+          print("Launcher icon generated!")
           PY
 
       - name: Configure App Icon
@@ -71,7 +81,7 @@ jobs:
           python - <<'PY'
           p = "DualPin/app/src/main/AndroidManifest.xml"
 
-          with open(p, "r") as f:
+          with open(p) as f:
               data = f.read()
 
           data = data.replace(
@@ -94,4 +104,3 @@ jobs:
           name: DualPin-debug-apk
           path: DualPin/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
